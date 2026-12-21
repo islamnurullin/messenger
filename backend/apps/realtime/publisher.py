@@ -73,10 +73,29 @@ def _headers() -> dict[str, str]:
 
 
 def _ok(response: httpx.Response) -> bool:
+    """Успешен ли ответ Centrifugo.
+
+    Два уровня проверки, и оба обязательны. Centrifugo отвечает 200 и на
+    ошибку: одиночная команда кладёт её в ``error`` в корне тела, пакетная —
+    в ``replies[i].error``. Проверки только корневого ``error`` недостаточно:
+    именно из-за неё пакетная публикация возвращала «успех», хотя Centrifugo
+    отвечал «not found» на каждую команду, и сообщения не доходили до
+    подписчиков, а в логах не было ни строчки.
+    """
     if response.status_code != 200:
         return False
-    # Centrifugo отвечает 200 и на ошибку — признак в теле.
-    return "error" not in response.json()
+
+    body = response.json()
+    if "error" in body:
+        return False
+
+    # Пакетный ответ: список ответов на каждую команду. Ошибка хотя бы в одной
+    # означает, что часть событий не доставлена — это не успех.
+    replies = body.get("replies")
+    if replies is not None:
+        return all("error" not in reply for reply in replies)
+
+    return True
 
 
 def publish(channel: str, data: dict[str, Any]) -> bool:
@@ -86,6 +105,12 @@ def publish(channel: str, data: dict[str, Any]) -> bool:
 
 def publish_many(events: list[tuple[str, dict[str, Any]]]) -> bool:
     """Публикует пачку событий одним запросом (``/api/batch``).
+
+    Формат пакетного запроса важен и неочевиден. Centrifugo 6 ждёт
+    ``{"commands": [{"publish": {...}}, ...]}`` — объект на команду, где ключ
+    это имя метода. Привычная для одиночных вызовов форма
+    ``{"method": ..., "params": ...}`` внутри ``commands`` принимается, но
+    отвечает «not found» на каждую команду: 200 и полная тишина.
 
     Ошибки публикации намеренно не пробрасываются: сообщение уже лежит в
     Postgres, и падение realtime не должно превращать успешную отправку в
@@ -105,8 +130,7 @@ def publish_many(events: list[tuple[str, dict[str, Any]]]) -> bool:
     else:
         payload = {
             "commands": [
-                {"method": "publish", "params": {"channel": channel, "data": data}}
-                for channel, data in events
+                {"publish": {"channel": channel, "data": data}} for channel, data in events
             ]
         }
         url = f"{settings.CENTRIFUGO_HTTP_URL.rstrip('/')}/api/batch"
