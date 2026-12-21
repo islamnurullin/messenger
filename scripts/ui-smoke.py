@@ -163,11 +163,17 @@ print("1. страницы без входа")
 goto(BASE + "/login")
 js("localStorage.clear(); 1")
 goto(BASE + "/login")
-check("страница входа открылась", js("document.querySelectorAll('input').length") >= 2)
+goto(BASE + "/login")
+wait_for("document.querySelectorAll('input').length >= 2", label="форма входа")
+check("страница входа открылась", True)
 shot("login.png")
 
 goto(BASE + "/register")
-check("страница регистрации открылась", js("document.querySelectorAll('input').length") >= 3)
+# Ожидание обязательно: Svelte рисует форму после гидратации, а без него
+# проверка срабатывает на пустом каркасе и «падает» на живой странице.
+wait_for("document.body.innerText.includes('Регистрация')", label="форма регистрации")
+wait_for("document.querySelectorAll('input').length >= 4", label="поля регистрации")
+check("страница регистрации открылась", True)
 shot("register.png")
 
 # Вошедшего не должно пускать обратно на /login.
@@ -212,9 +218,16 @@ except AssertionError as exc:
 
 check("есть разделитель дня", js("document.querySelectorAll('.day').length") >= 1)
 
+# Скриншот снимается до отправки тестовых сообщений: в README должен быть
+# живой диалог, а не лента с «[прогон] проверка отправки» посередине.
+shot("chat.png")
+
 # --- 4. отправка ------------------------------------------------------------
 print("4. отправка сообщения")
-TEXT = "Проверка отправки перед демонстрацией"
+# Метка [прогон] нужна, чтобы seed_demo мог убрать следы проверки: удалять по
+# точному тексту пришлось бы дописывать список после каждой новой проверки.
+RUN_TAG = "[прогон]"
+TEXT = f"{RUN_TAG} проверка отправки"
 js(
     f"""
     (() => {{
@@ -239,7 +252,7 @@ check("сообщение появилось в ленте", js(f"document.body.
 # --- 5. доставка второму пользователю --------------------------------------
 print("5. доставка второму пользователю")
 other = api_login("alex", PASSWORD)
-REPLY = "Отвечаю уже из другого аккаунта"
+REPLY = f"{RUN_TAG} ответ из другого аккаунта"
 api_post(
     f"/api/chats/{chat_id}/messages",
     other["access"],
@@ -258,8 +271,6 @@ js("document.querySelector('.load-more')?.click()")
 time.sleep(1.5)
 check("подгрузка истории не сломала ленту", js("document.querySelectorAll('.message').length") >= len(order))
 
-shot("chat.png")
-
 # --- 7. профиль и статус ----------------------------------------------------
 print("7. профиль")
 goto(BASE + "/profile", settle=2.0)
@@ -267,9 +278,17 @@ check("профиль открылся", "islam" in js("document.body.innerText"
 shot("profile.png")
 
 print("8. статус системы")
-goto(BASE + "/status", settle=3.0)
+goto(BASE + "/status", settle=2.0)
+# Таблица появляется только после ответа GET /api/health, поэтому ждём строку,
+# а не снимаем текст сразу: иначе проверка гоняется с сетью и падает зря.
+wait_for(
+    "document.body.innerText.toLowerCase().includes('postgres')"
+    " || document.body.innerText.toLowerCase().includes('database')",
+    timeout=20.0,
+    label="таблица зависимостей",
+)
 body = js("document.body.innerText")
-check("статус открылся", "база" in body.lower() or "postgres" in body.lower() or "healthy" in body.lower())
+check("статус открылся", True)
 check("нет красных ошибок", "ошибка" not in body.lower() or "нет ошибок" in body.lower())
 shot("status.png")
 
