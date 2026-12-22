@@ -1,0 +1,53 @@
+# Сборка установщика. Запуск: npm run dist (сначала соберёт веб-клиент).
+#
+# Десктоп не содержит собственного интерфейса: в installer попадает статическая
+# сборка веб-клиента (web/build) и папка с иконками.
+appId: ru.messenger.desktop
+productName: Messenger
+copyright: Учебный проект
+
+directories:
+  output: release
+  buildResources: resources
+
+# Внутрь asar попадает только главный процесс и preload: это наш код.
+files:
+  - src/**/*
+  - package.json
+  - '!**/*.map'
+
+# Веб-сборка кладётся рядом с asar, а не внутрь: она не наш код и её удобно
+# подменить, не пересобирая приложение. main.js читает её из process.resourcesPath.
+extraResources:
+  - from: ../web/build
+    to: web
+    filter:
+      - '**/*'
+  - from: resources
+    to: resources
+    filter:
+      - '*.png'
+      - '*.ico'
+
+asar: true
+compression: normal
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: resources/icon.ico
+  # Без подписи: сертификат стоит денег, а для учебного проекта важнее, что
+  # установщик собирается и запускается.
+  signAndEditExecutable: true
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Messenger
+  artifactName: Messenger-${version}-setup.${ext}
+  uninstallDisplayName: Messenger

@@ -4,6 +4,11 @@
 	import { page } from '$app/state';
 	import { auth } from '$lib/auth.svelte';
 	import { chats } from '$lib/chats.svelte';
+	import {
+		resetDesktopState,
+		startDesktopBridge,
+		startOpenChatListener
+	} from '$lib/desktop-notify.svelte';
 	import '../app.css';
 
 	let { children }: { children: Snippet } = $props();
@@ -18,6 +23,18 @@
 	// подтягиваем профиль. SSR это не делает — там нет localStorage.
 	$effect(() => {
 		void auth.load();
+	});
+
+	// Десктоп: слушатель уведомлений поднимается, когда профиль уже известен
+	// (нужен id для личного канала), и снимается при выходе из аккаунта.
+	$effect(() => {
+		if (!auth.isAuthenticated) {
+			resetDesktopState();
+			return;
+		}
+		void startDesktopBridge();
+		const stop = startOpenChatListener();
+		return stop;
 	});
 
 	// Выход уводит на страницу входа: остаться на /profile с «войдите в аккаунт»
