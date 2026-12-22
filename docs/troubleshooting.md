@@ -388,3 +388,45 @@ docker restart messenger-centrifugo-1
 ```
 
 Если порт постоянный и Origin известен, достаточно вписать его в `allowed_origins`.
+
+## Flutter: `flutter` не находит Android SDK / «cmdline-tools component is missing»
+
+`flutter doctor` берёт SDK из переменной `ANDROID_HOME` (или `ANDROID_SDK_ROOT`) и JDK
+из `JAVA_HOME`. Если они не заданы в системе, задайте на время сессии:
+
+```powershell
+$env:ANDROID_HOME = "D:\tools\android-sdk"
+$env:ANDROID_SDK_ROOT = "D:\tools\android-sdk"
+$env:JAVA_HOME = "D:\tools\jdk\jdk-21.0.13.1+2"
+flutter doctor -v
+```
+
+Если в `flutter doctor` красным светится «Android toolchain», установите нужные пакеты
+из `cmdline-tools\latest\bin\sdkmanager.bat platform-tools "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"`
+и примите лицензии: `flutter doctor --android-licenses`.
+
+## Flutter: первая сборка APK долго висит на «Downloading android-ndk»
+
+Это нормально: Gradle-плагины Flutter скачивают NDK (~1.2 ГБ) и зависимости при первой
+сборке; на медленном канале это занимает десятки минут. Повторный запуск подхватывает
+уже скачанное из `android-sdk\ndk` и `~\.gradle\caches`. Сеть не обязательна после
+первой успешной сборки.
+
+## Android emulator/телефон не видит API на 127.0.0.1
+
+`flutter run` по умолчанию обращается к `http://10.0.2.2:8000` — это адрес хоста из
+эмулятора. Телефон в той же сети требует IP хоста, заданный при сборке:
+`flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000`. И в обоих случаях
+бэкенд должен слушать все интерфейсы: `python manage.py runserver 0.0.0.0:8000`
+(по умолчанию он слушает только 127.0.0.1 и снаружи недоступен). Интерфейс
+Centrifugo доступен клиенту по `ws://<хост>:8001`, Origin проверяется по конфигу
+`infra/centrifugo/config.json`.
+
+## Flutter: `SocketException` / непонятная ошибка соединения в release APK
+
+В release-манифесте нет `<uses-permission android:name="android.permission.INTERNET"/>`,
+если его не добавить в `android/app/src/main/AndroidManifest.xml` (debug-манифест
+подкладывает разрешение сам, поэтому в debug всё работает). В репозитории разрешение
+уже добавлено; если вы пересоздавали Android-проект, добавьте его обратно. Для
+http-трафика (не https) в манифесте уже стоит `usesCleartextTraffic="true"` —
+учебный стенд работает без TLS.

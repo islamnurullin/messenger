@@ -13,6 +13,7 @@
 | [0003](0003-write-then-publish.md) | Сначала коммит в PostgreSQL, затем публикация в Centrifugo | принято |
 | [0004](0004-jwt-storage.md) | JWT хранится в `localStorage`, а не в httpOnly-cookie | принято |
 | [0005](0005-electron-wrapper.md) | Десктоп — тонкая обёртка Electron над веб-сборкой | принято |
+| [0006](0006-flutter-mobile-client.md) | Мобильный — отдельное Flutter-приложение (Android) поверх того же API | принято |
 
 ## Как добавить запись
 
