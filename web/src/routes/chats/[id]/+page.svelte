@@ -4,6 +4,7 @@
 	import type { Chat, ChatMember, Message } from '$lib/api/types';
 	import { auth } from '$lib/auth.svelte';
 	import { chatSubtitle, chatTitle } from '$lib/chats.svelte';
+	import { markChatSeen } from '$lib/desktop-notify.svelte';
 	import { realtime } from '$lib/realtime.svelte';
 	import { openThread, type Thread } from '$lib/thread.svelte';
 
@@ -79,6 +80,8 @@
 				const result = await api.markRead(numericId, loadedChat.last_seq);
 				chat = { ...loadedChat, unread: result.unread, last_read_seq: result.last_read_seq };
 			}
+			// В десктопе открытый чат ещё и снимает счётчик с трея.
+			markChatSeen(numericId);
 			scrollToBottom();
 		} catch {
 			error = 'Чат не найден или у вас нет доступа.';

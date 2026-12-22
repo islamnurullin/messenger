@@ -355,3 +355,36 @@ Test-Path backend\.env
 # 2. что видит Django на самом деле?
 cd backend; .\.venv\Scripts\python.exe -c "import os,django; os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings.dev'); django.setup(); from django.conf import settings; print(settings.DATABASES['default']['PORT'])"
 ```
+
+## Electron: `Lock file can not be created` и `ERR_FAILED (-2)` при запуске
+
+Симптомы в консоли: `Lock file can not be created: Отказано в доступе. (0x5)`,
+`Failed to open persistent cache files ... error: 2: Отказано в доступе`,
+`UnhandledPromiseRejectionWarning: Error: ERR_FAILED (-2) loading 'http://127.0.0.1:...'`,
+и процесс завершается с кодом 0. Это не ошибка кода: Electron не может писать в
+`%APPDATA%` (и в `%TEMP%`), потому что процессу запрещена запись в профиль
+пользователя (типично для запуска под песочницей или из ограниченного окружения).
+
+Обход для такого окружения — свой каталог данных и отключение песочницы Chromium:
+
+```powershell
+$env:MESSENGER_DATA_DIR = "D:\projects\messenger\.tmp\electron-data"
+& .\desktop\node_modules\electron\dist\electron.exe . --no-sandbox
+```
+
+При обычном запуске (двойной клик по установщику, `npm start` вне ограниченного
+окружения) это не нужно: Electron штатно пишет в `%APPDATA%\messenger-desktop`.
+
+## Electron: в окне нет realtime, Centrifugo отвечает 403
+
+WebSocket-рукопожатие с `ws://127.0.0.1:8001/connection/websocket` возвращает 403.
+Причина — проверка Origin: Electron раздаёт статику с `http://127.0.0.1:<порт>` с
+**эфемерным** портом, а Centrifugo разрешал только `:5173`. В
+`infra/centrifugo/config.json` добавлены шаблоны `http://127.0.0.1:*` и
+`http://localhost:*`; после изменения конфига контейнер нужно перезапустить:
+
+```powershell
+docker restart messenger-centrifugo-1
+```
+
+Если порт постоянный и Origin известен, достаточно вписать его в `allowed_origins`.

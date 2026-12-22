@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api/client';
 	import type { HealthResponse } from '$lib/api/types';
+	import { desktop, isDesktop } from '$lib/desktop';
 
 	const REFRESH_MS = 10_000;
 
@@ -8,6 +9,7 @@
 	let error = $state<string | null>(null);
 	let loading = $state(true);
 	let lastChecked = $state<Date | null>(null);
+	let desktopInfo = $state<{ version: string; electron: string; dev: boolean } | null>(null);
 
 	async function load() {
 		loading = true;
@@ -27,6 +29,13 @@
 		void load();
 		const timer = setInterval(() => void load(), REFRESH_MS);
 		return () => clearInterval(timer);
+	});
+
+	// Версии оболочки — отдельным запросом к главному процессу: странице они
+	// нужны только на этой странице, а тянуть их в общий store незачем.
+	$effect(() => {
+		if (!isDesktop || !desktop) return;
+		void desktop.info().then((info) => (desktopInfo = info));
 	});
 
 	const descriptions: Record<string, string> = {
@@ -116,6 +125,14 @@
 			<code>ELASTICSEARCH_ENABLED=true</code> в <code>.env</code>.
 		</p>
 	{/if}
+{/if}
+
+{#if desktopInfo}
+	<p class="hint desktop">
+		Запущено как десктоп-приложение: Messenger {desktopInfo.version}, Electron {desktopInfo.electron}{#if desktopInfo.dev}
+			(режим разработки){/if}. Окно продолжает получать сообщения после закрытия — оно сворачивается
+		в трей.
+	</p>
 {/if}
 
 <style>
@@ -228,6 +245,11 @@
 		font-size: 13px;
 		margin: 20px 0 0;
 		line-height: 1.6;
+	}
+
+	.hint.desktop {
+		border-left: 2px solid var(--accent);
+		padding-left: 12px;
 	}
 
 	button {
