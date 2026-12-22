@@ -11,6 +11,8 @@
 | Git | `git --version` | сдача работы |
 | Docker Desktop | `docker info` | PostgreSQL, Redis, Centrifugo |
 | PowerShell 7 | `pwsh --version` | скрипты проекта |
+| Flutter 3.50+ / Dart 3.14+ | `flutter --version` | мобильный клиент (только Android) |
+| Android SDK 36 + JDK 17+ | `flutter doctor` | сборка APK |
 
 > **PowerShell 7 обязателен именно как `pwsh`.** Windows поставляется с PowerShell 5.1
 > (`powershell.exe`), но в `WindowsApps` лежит 0-байтная заглушка `pwsh.exe`, которая
@@ -92,11 +94,25 @@ docker compose -f infra/docker-compose.yml down
 Создаст `main`, первый коммит и ветку `develop`, на которую переключится. Дальше —
 `git remote add origin <url>` и `git push -u origin main develop`.
 
+## Мобильный запуск (Android)
+
+```powershell
+cd mobile
+flutter pub get
+flutter run                         # эмулятор: API по умолчанию http://10.0.2.2:8000
+# физическое устройство: свой IP хоста и бэкенд на 0.0.0.0:8000
+flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000
+```
+
+Бэкенд для эмулятора/телефона должен слушать не только `127.0.0.1`:
+`python manage.py runserver 0.0.0.0:8000`. Подробнее — [README мобильного](../mobile/README.md).
+
 ## Что проверить перед сдачей
 
 ```powershell
 cd backend;  .\.venv\Scripts\ruff.exe check .;  .\.venv\Scripts\python.exe -m pytest -q
 cd ..\web;   npm run check;  npm run lint;  npm run build
+cd ..\mobile; flutter analyze; flutter test
 curl http://127.0.0.1:8000/api/health
 ```
 
